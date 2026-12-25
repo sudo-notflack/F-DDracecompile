@@ -1,0 +1,47 @@
+name: Build F-DDrace Server (Debian 11)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:bullseye
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates \
+            python3 pkg-config \
+            libcurl4-openssl-dev libssl-dev zlib1g-dev \
+            libsqlite3-dev default-libmysqlclient-dev
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Configure and build server
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCLIENT=OFF \
+            -DSERVER=ON \
+            -DTOOLS=OFF
+          cmake --build build -j$(nproc)
+
+      - name: Collect server files
+        run: |
+          mkdir -p out
+          cp -r build/data out/ 2>/dev/null || cp -r data out/
+          find build -maxdepth 1 -type f -executable -exec cp {} out/ \;
+          ls -la out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: f-ddrace-server-debian11
+          path: out/
